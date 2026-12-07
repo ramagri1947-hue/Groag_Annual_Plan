@@ -1,0 +1,13 @@
+rules_version='2';
+service cloud.firestore { match /databases/{d}/documents {
+  function admin(){return request.auth!=null && request.auth.token.email=='admin@example.com';} // <- your admin email (lowercase)
+  function st(){return get(/databases/$(d)/documents/config/settings).data;}
+  function mine(id){return request.auth!=null && id.split('_')[1]==request.auth.uid;}
+  match /config/settings { allow read: if request.auth!=null; allow write: if admin(); }
+  match /users/{uid} { allow read: if admin(); allow write: if request.auth!=null && request.auth.uid==uid; }
+  match /plans/{id} {
+    allow read: if admin() || mine(id);
+    allow create, update: if admin() || (mine(id) && id.split('_')[0]==st().fy && st().open==true
+        && (st().closesAt==null || request.time<st().closesAt));
+  }
+}}

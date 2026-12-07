@@ -1,0 +1,90 @@
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(),db=firebase.firestore(),$=id=>document.getElementById(id);
+const M=['Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar'];
+const fmt=n=>Math.round(n).toLocaleString('en-IN');
+let user,admin=false,S={fy:'2027-28',open:false,closesAt:null},cur={},dealers=[],dsel='all',plans=[],users=[],sel='all',unsub,loaded='';
+const isOpen=()=>S.open&&(!S.closesAt||S.closesAt.toDate()>new Date());
+const nm=e=>{const n=e.split('@')[0];return n[0].toUpperCase()+n.slice(1)};
+const msg=(t,bad)=>{$('msg').textContent=t;$('msg').style.color=bad?'#c62828':'inherit'};
+// full keys "dealer_product_month"; slice -> "product_month"
+const slice=(q,d)=>{const o={};for(const k in q){const[a,p,m]=k.split('_');if(d=='all'||a==d)o[p+'_'+m]=(o[p+'_'+m]||0)+q[k]}return o};
+const add=(o,x)=>{for(const k in x)o[k]=(o[k]||0)+x[k];return o};
+const val=o=>{let s=0;for(const k in o){const p=P[k.split('_')[0]];s+=o[k]*p[1]*p[2]}return s};
+const adminQ=()=>(sel=='all'?plans:plans.filter(p=>p.uid==sel)).reduce((o,p)=>add(o,slice(p.q,dsel)),{});
+const opts=l=>'<option value="all">All dealers (total)</option>'+l.map((d,i)=>`<option value="${i}">${d}</option>`).join('');
+
+$('login').onsubmit=e=>{e.preventDefault();$('lerr').textContent='';
+ auth.signInWithEmailAndPassword($('em').value.trim(),$('pw').value).catch(()=>$('lerr').textContent='Wrong email or password')};
+$('out').onclick=()=>auth.signOut();
+auth.onAuthStateChanged(u=>{
+ user=u;$('login').hidden=!!u;$('app').hidden=!u;
+ if(unsub){unsub();unsub=null}loaded='';
+ if(!u)return;
+ admin=u.email.toLowerCase()===ADMIN_EMAIL.toLowerCase();
+ $('who').textContent=admin?'Admin':nm(u.email);$('adm').hidden=!admin;
+ ['save','addd','rend'].forEach(i=>$(i).hidden=admin);
+ if(!admin)db.doc('users/'+u.uid).set({uid:u.uid,email:u.email,name:nm(u.email)}).catch(()=>{});
+ unsub=db.doc('config/settings').onSnapshot(s=>{if(s.exists)S=Object.assign(S,s.data());status();load()},()=>{});
+});
+function status(){const o=isOpen();
+ $('st').textContent=o?'Editing OPEN'+(S.closesAt?' until '+S.closesAt.toDate().toLocaleDateString('en-IN'):''):'Editing CLOSED';
+ $('st').className=o?'on':'off';
+ document.querySelectorAll('#grid input').forEach(i=>i.disabled=!o);['save','addd','rend'].forEach(i=>$(i).disabled=!o)}
+async function load(){
+ if(loaded===S.fy)return;loaded=S.fy;$('fy').textContent=S.fy;
+ if(admin){const[r,u]=await Promise.all([db.collection('plans').where('fy','==',S.fy).get(),db.collection('users').get()]);
+  plans=r.docs.map(d=>d.data());users=u.docs.map(d=>d.data());drawAdmin()}
+ else{const d=await db.doc(`plans/${S.fy}_${user.uid}`).get(),x=d.exists?d.data():{};
+  cur=x.q||{};dealers=x.dealers||[];dsel=dealers.length?'0':'all';drawMember()}
+}
+function build(ed){
+ let h='<table><thead><tr><th>Product</th><th>Price ₹</th>'+M.map(m=>`<th>${m}</th>`).join('')+'<th>Total</th><th>Value ₹</th></tr></thead><tbody>';
+ P.forEach((p,i)=>{h+=`<tr><td>${p[0]} <small>(${p[3]})</small></td><td>${p[1]}</td>`;
+  for(let m=0;m<12;m++)h+=ed?`<td><input type="number" min="0" step="any" data-k="${i}_${m}"></td>`:`<td id="c${i}_${m}"></td>`;
+  h+=`<td id="t${i}"></td><td id="v${i}"></td></tr>`});
+ $('grid').innerHTML=h+'</tbody><tfoot><tr><td colspan="2">Monthly value ₹</td>'+M.map((_,m)=>`<td id="mv${m}"></td>`).join('')+'<td></td><td id="gv"></td></tr></tfoot></table>';
+}
+function fill(q){const mv=Array(12).fill(0);let g=0;
+ P.forEach((p,i)=>{let t=0;
+  for(let m=0;m<12;m++){const v=+q[i+'_'+m]||0;t+=v;mv[m]+=v*p[1]*p[2];const c=$('c'+i+'_'+m);if(c)c.textContent=v||''}
+  const x=t*p[1]*p[2];g+=x;$('t'+i).textContent=t||'';$('v'+i).textContent=x?fmt(x):''});
+ mv.forEach((v,m)=>$('mv'+m).textContent=v?fmt(v):'');$('gv').textContent=fmt(g)}
+function drawMember(){$('dsel').innerHTML=opts(dealers);$('dsel').value=dsel;
+ const ed=dsel!='all';build(ed);
+ if(ed)document.querySelectorAll('#grid input').forEach(i=>i.value=cur[dsel+'_'+i.dataset.k]||'');
+ fill(slice(cur,dsel));status();
+ if(!dealers.length)msg('Click "Add dealer" to start')}
+$('dsel').onchange=e=>{dsel=e.target.value;msg('');admin?showAdmin():drawMember()};
+$('addd').onclick=()=>{const n=prompt('Dealer name');if(!n||!n.trim())return;dealers.push(n.trim());dsel=String(dealers.length-1);drawMember();msg('Press Save to keep the new dealer')};
+$('rend').onclick=()=>{if(dsel=='all')return;const n=prompt('New name',dealers[dsel]);if(n&&n.trim()){dealers[dsel]=n.trim();drawMember();msg('Press Save to keep the new name')}};
+$('grid').oninput=e=>{const k=e.target.dataset.k;if(k===undefined)return;cur[dsel+'_'+k]=+e.target.value||0;fill(slice(cur,dsel));msg('')};
+$('save').onclick=async()=>{const q={};for(const k in cur)if(cur[k]>0)q[k]=cur[k];
+ try{await db.doc(`plans/${S.fy}_${user.uid}`).set({fy:S.fy,uid:user.uid,name:nm(user.email),dealers,q,updated:firebase.firestore.FieldValue.serverTimestamp()});msg('Saved ✓')}
+ catch(e){msg('Not saved — editing is closed or you are offline',1)}};
+function drawAdmin(){
+ $('sfy').value=S.fy;$('sdate').value=S.closesAt?S.closesAt.toDate().toISOString().slice(0,10):'';
+ if(!plans.find(p=>p.uid==sel))sel='all';
+ $('sel').innerHTML='<option value="all">All members (annual total)</option>'+plans.map(p=>`<option value="${p.uid}">${p.name}</option>`).join('');$('sel').value=sel;
+ $('impm').innerHTML=users.map(u=>`<option value="${u.uid}">${u.name} (${u.email})</option>`).join('');
+ $('sum').innerHTML='<tr><th>Member</th><th>Annual value ₹</th><th>Last saved</th></tr>'+
+  plans.map(p=>`<tr><td>${p.name}</td><td>${fmt(val(slice(p.q,'all')))}</td><td>${p.updated?p.updated.toDate().toLocaleDateString('en-IN'):''}</td></tr>`).join('')+
+  `<tr><th>Total</th><th>${fmt(plans.reduce((s,p)=>s+val(slice(p.q,'all')),0))}</th><th></th></tr>`;
+ showAdmin()}
+function showAdmin(){const p=sel=='all'?null:plans.find(x=>x.uid==sel);
+ $('dsel').innerHTML=opts(p?p.dealers||[]:[]);if(!$('dsel').querySelector(`[value="${dsel}"]`))dsel='all';$('dsel').value=dsel;
+ $('dsum').innerHTML=p?'<tr><th>Dealer</th><th>Annual value ₹</th></tr>'+(p.dealers||[]).map((d,i)=>`<tr><td>${d}</td><td>${fmt(val(slice(p.q,String(i))))}</td></tr>`).join(''):'';
+ build(false);fill(adminQ())}
+$('sel').onchange=e=>{sel=e.target.value;dsel='all';showAdmin()};
+$('imp').onchange=async e=>{const f=e.target.files[0],u=$('impm').value,m=users.find(x=>x.uid==u);
+ if(!f||!m){alert('Choose the member first. They must have logged in once.');e.target.value='';return}
+ try{const j=JSON.parse(await f.text());
+  if(!confirm(`Replace ${m.name}'s plan for ${S.fy} with this file?`)){e.target.value='';return}
+  await db.doc(`plans/${S.fy}_${u}`).set({fy:S.fy,uid:u,name:m.name,dealers:j.dealers,q:j.q,updated:firebase.firestore.FieldValue.serverTimestamp()});
+  sel=u;dsel='all';loaded='';load()}catch(x){alert('Import failed: '+x.message)}e.target.value=''};
+async function setS(open){const d=$('sdate').value;
+ try{await db.doc('config/settings').set({fy:$('sfy').value.trim(),open,closesAt:d?firebase.firestore.Timestamp.fromDate(new Date(d+'T23:59:59')):null});loaded=''}
+ catch(e){alert('Could not save settings — check admin email in firestore.rules')}}
+$('open').onclick=()=>setS(true);$('close').onclick=()=>setS(false);$('ref').onclick=()=>{loaded='';load()};
+$('csv').onclick=()=>{const q=admin?adminQ():slice(cur,dsel),r=[['Product','Unit','Price',...M,'Total qty','Value']];
+ P.forEach((p,i)=>{const a=M.map((_,m)=>+q[i+'_'+m]||0),t=a.reduce((x,y)=>x+y,0);r.push([p[0],p[3],p[1],...a,t,Math.round(t*p[1]*p[2])])});
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([r.map(x=>x.map(c=>`"${c}"`).join(',')).join('\n')],{type:'text/csv'}));a.download=`plan_${S.fy}.csv`;a.click()};
