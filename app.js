@@ -42,13 +42,13 @@ function build(ed){
  P.forEach((p,i)=>{h+=`<tr><td>${p[0]} <small>(${p[3]})</small></td><td>${p[1]}</td>`;
   for(let m=0;m<12;m++)h+=ed?`<td><input type="number" min="0" step="any" data-k="${i}_${m}"></td>`:`<td id="c${i}_${m}"></td>`;
   h+=`<td id="t${i}"></td><td id="v${i}"></td></tr>`});
- $('grid').innerHTML=h+'</tbody><tfoot><tr><td colspan="2">Monthly value ₹</td>'+M.map((_,m)=>`<td id="mv${m}"></td>`).join('')+'<td></td><td id="gv"></td></tr></tfoot></table>';
+ $('grid').innerHTML=h+'</tbody><tfoot><tr><td colspan="2">Total litres</td>'+M.map((_,m)=>`<td id="ml${m}"></td>`).join('')+'<td id="gl"></td><td></td></tr><tr><td colspan="2">Monthly value ₹</td>'+M.map((_,m)=>`<td id="mv${m}"></td>`).join('')+'<td></td><td id="gv"></td></tr></tfoot></table>';
 }
-function fill(q){const mv=Array(12).fill(0);let g=0;
+function fill(q){const mv=Array(12).fill(0),ml=Array(12).fill(0);let g=0;
  P.forEach((p,i)=>{let t=0;
-  for(let m=0;m<12;m++){const v=+q[i+'_'+m]||0;t+=v;mv[m]+=v*p[1]*p[2];const c=$('c'+i+'_'+m);if(c)c.textContent=v||''}
+  for(let m=0;m<12;m++){const v=+q[i+'_'+m]||0;t+=v;mv[m]+=v*p[1]*p[2];if(p[3]=='L')ml[m]+=v;const c=$('c'+i+'_'+m);if(c)c.textContent=v||''}
   const x=t*p[1]*p[2];g+=x;$('t'+i).textContent=t||'';$('v'+i).textContent=x?fmt(x):''});
- mv.forEach((v,m)=>$('mv'+m).textContent=v?fmt(v):'');$('gv').textContent=fmt(g)}
+ mv.forEach((v,m)=>$('mv'+m).textContent=v?fmt(v):'');ml.forEach((v,m)=>$('ml'+m).textContent=v?fmt(v):'');$('gl').textContent=fmt(ml.reduce((a,b)=>a+b,0));$('gv').textContent=fmt(g)}
 function drawMember(){$('dsel').innerHTML=opts(dealers);$('dsel').value=dsel;
  const ed=dsel!='all';build(ed);
  if(ed)document.querySelectorAll('#grid input').forEach(i=>i.value=cur[dsel+'_'+i.dataset.k]||'');
