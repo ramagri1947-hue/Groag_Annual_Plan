@@ -1,6 +1,6 @@
 // ===== EDIT THESE TWO =====
-const firebaseConfig={apiKey:"PASTE",authDomain:"PASTE",projectId:"PASTE",appId:"PASTE"};
-const ADMIN_EMAIL="admin@example.com"; // same email as in firestore.rules
+const firebaseConfig={apiKey:"AIzaSyB1IBKNNTVD2GlOLxsUICWLeuyxs5JRcmA",authDomain:"groag-annual-plan.firebaseapp.com",projectId:"groag-annual-plan",appId:"1:883466952447:web:a15f39a0453d60961036ca"};
+const ADMIN_EMAIL="ramagri1947@gmail.com"; // same email as in firestore.rules
 // [product, price per pack Rs, packs per unit entered, unit]
 const P=[
 ["New Product 1 Ltr",800,1,"L"],["Foligro B150-FCL 500ml",550,2,"L"],["Foligro CA 560 1 Ltr",1290,1,"L"],
