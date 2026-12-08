@@ -32,12 +32,13 @@ td input{width:58px;padding:3px;text-align:right}small{color:var(--mut)}
 <table id="sum"></table><table id="dsum" style="width:auto;min-width:340px;margin-top:8px"></table>
 <div class="row"><label>Member <select id="sel"></select></label>
 <label>Import starting plan for <select id="impm"></select> <input id="imp" type="file" accept=".json"></label></div></section>
-<div class="card"><p><small>Pick a dealer, then enter quantity in litres (Humonia in kg, Fertigonia/Soluprod in 10 kg packs). Value = quantity × pack factor × price.</small></p>
-<div class="row"><label>Dealer <select id="dsel"></select></label><button id="addd">Add dealer</button><button id="rend">Rename dealer</button></div>
+<div class="card"><p><small>Pick a dealer, then enter quantity in litres (fertilizers in kg). Value = quantity × price.</small></p>
+<div class="row"><label>Dealer <select id="dsel"></select></label><button id="addd">Add dealer</button><button id="rend">Rename dealer</button><button id="upd">Upload Excel (this dealer)</button><button id="upn">Upload for new dealer</button><button id="upw">Upload workbook (all dealers)</button><input id="upwf" type="file" accept=".xlsx,.xls" hidden><input id="upf" type="file" accept=".xlsx,.xls" hidden><a href="Dealer_Plan_Template.xlsx" download>Download Excel template</a></div>
 <div class="sc" id="grid"></div>
 <p class="row"><button id="save">Save plan</button><button id="csv">Download CSV</button><span id="msg"></span></p></div>
 </div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="config.js"></script><script src="app.js"></script></body></html>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="config.js"></script><script src="products.js"></script><script src="app.js"></script></body></html>
