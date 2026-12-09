@@ -20,4 +20,10 @@ window.PRODUCTS=[
 ["SOLIRECO 10:40:10",355,1,"kg"],
 ["BUDRISER",1080,1,"kg"]];
 // display names for logins (email in lowercase)
-window.NAMES={"goutamsolanki111@gmail.com":"Gautam Solanki"};
+window.NAMES={
+"vint9583@gmail.com":"Chandrashekhar Pardeshi",
+"dipakr5914@gmail.com":"Deepak Rajput",
+"jbmagdum3131@gmail.com":"Jaywant Magdum",
+"sachinmitcom@gmail.com":"Sachin Velde",
+"ag.vivek2011@gmail.com":"Vivek Patil",
+"goutamsolanki111@gmail.com":"Gautam Solanki"};
