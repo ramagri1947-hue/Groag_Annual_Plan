@@ -17,7 +17,7 @@ window.PRODUCTS=[
 ["N-ERGY(Plain)",1800,1,"L"],
 ["N-ERGY UP",1190,1,"L"],
 ["SOLERICO 13:11:18",340,1,"kg"],
-["SOLIRECO 10:40:10",355,1,"kg"],
+["SOLERICO 10:40:10",355,1,"kg"],
 ["BUDRISER",1080,1,"kg"]];
 // display names for logins (email in lowercase)
 window.NAMES={
