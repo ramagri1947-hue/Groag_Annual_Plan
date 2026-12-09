@@ -1,7 +1,7 @@
 const nz=s=>String(s||'').toLowerCase().replace(/ltr|litre|lit\b/g,'l').replace(/[^a-z0-9]/g,'');
 let PL=[],PI={},PM={},pnext=0,unsubP;
 const DEF=window.PRODUCTS.map((p,i)=>({id:i,n:p[0],p:p[1],u:p[3]}));
-function setP(list,nx){list=list||DEF;PL=list.map(x=>[x.n,+x.p,1,x.u,x.id]);PM={};PI={};PL.forEach(p=>{PM[p[4]]=p;PI[nz(p[0])]=p[4]});pnext=Math.max(nx||0,...list.map(x=>x.id+1))}
+function setP(list,nx){list=list||DEF;PL=list.map(x=>[x.n,+x.p,1,x.u,x.id]);PM={};PI={};PL.forEach(p=>{PM[p[4]]=p;PI[nz(p[0])]=p[4]});if(PI[nz('SOLERICO 10:40:10')]!==undefined)PI[nz('SOLIRECO 10:40:10')]=PI[nz('SOLERICO 10:40:10')];pnext=Math.max(nx||0,...list.map(x=>x.id+1))}
 setP(null);
 firebase.initializeApp(firebaseConfig);
 const auth=firebase.auth(),db=firebase.firestore(),$=id=>document.getElementById(id);
@@ -15,6 +15,13 @@ const msg=(t,bad)=>{$('msg').textContent=t;$('msg').style.color=bad?'#c62828':'i
 const slice=(q,d)=>{const o={};for(const k in q){const[a,p,m]=k.split('_');if(d=='all'||a==d)o[p+'_'+m]=(o[p+'_'+m]||0)+q[k]}return o};
 const add=(o,x)=>{for(const k in x)o[k]=(o[k]||0)+x[k];return o};
 const val=o=>{let s=0;for(const k in o){const p=PM[k.split('_')[0]];if(p)s+=o[k]*p[1]}return s};
+const lit=o=>{let s=0;for(const k in o){const p=PM[k.split('_')[0]];if(p&&p[3]=='L')s+=o[k]}return s};
+const kgs=o=>{let s=0;for(const k in o){const p=PM[k.split('_')[0]];if(p&&p[3]=='kg')s+=o[k]}return s};
+const dh='<tr><th>Dealer</th><th>Total litres</th><th>Total kg</th><th>Total value ₹</th></tr>';
+const drow=(n,s)=>`<tr><td>${n}</td><td>${fmt(lit(s))}</td><td>${fmt(kgs(s))}</td><td>${fmt(val(s))}</td></tr>`;
+const dtab=(ds,q)=>{const t={};const r=ds.map((d,i)=>{const s=slice(q,String(i));add(t,s);return drow(d,s)}).join('');return dh+r+drow('Total',t).replace(/td/g,'th')};
+const dall=()=>{const t={};const r=plans.map(p=>(p.dealers||[]).map((d,i)=>{const s=slice(p.q,String(i));add(t,s);return drow(`${d} <small>(${p.name})</small>`,s)}).join('')).join('');
+ return '<tr><th>Dealer (member)</th><th>Total litres</th><th>Total kg</th><th>Total value ₹</th></tr>'+r+drow('Total',t).replace(/td/g,'th')};
 const adminQ=()=>(sel=='all'?plans:plans.filter(p=>p.uid==sel)).reduce((o,p)=>add(o,slice(p.q,dsel)),{});
 const opts=l=>'<option value="all">All dealers (total)</option>'+l.map((d,i)=>`<option value="${i}">${d}</option>`).join('');
 
@@ -26,7 +33,7 @@ auth.onAuthStateChanged(u=>{
  if(unsub){unsub();unsub=null}loaded='';
  if(!u)return;
  admin=u.email.toLowerCase()===ADMIN_EMAIL.toLowerCase();
- $('who').textContent=admin?'Admin':nm(u.email);$('adm').hidden=!admin;
+ $('who').textContent=admin?'Admin':nm(u.email);$('adm').hidden=!admin;$('mdsum').hidden=admin;
  ['save','addd','rend','upd','upn','upw','deld'].forEach(i=>$(i).hidden=admin);
  if(!admin)db.doc('users/'+u.uid).set({uid:u.uid,email:u.email,name:nm(u.email)}).catch(()=>{});
  unsub=db.doc('config/settings').onSnapshot(s=>{if(s.exists)S=Object.assign(S,s.data());status();load()},()=>{});
@@ -49,22 +56,22 @@ function build(ed){
  PL.forEach(p=>{const i=p[4];h+=`<tr><td>${p[0]} <small>(${p[3]})</small></td><td>${p[1]}</td>`;
   for(let m=0;m<12;m++)h+=ed?`<td><input type="number" min="0" step="any" data-k="${i}_${m}"></td>`:`<td id="c${i}_${m}"></td>`;
   h+=`<td id="t${i}"></td><td id="v${i}"></td></tr>`});
- $('grid').innerHTML=h+'</tbody><tfoot><tr><td colspan="2">Total litres</td>'+M.map((_,m)=>`<td id="ml${m}"></td>`).join('')+'<td id="gl"></td><td></td></tr><tr><td colspan="2">Monthly value ₹</td>'+M.map((_,m)=>`<td id="mv${m}"></td>`).join('')+'<td></td><td id="gv"></td></tr></tfoot></table>';
+ $('grid').innerHTML=h+'</tbody><tfoot><tr><td colspan="2">Total litres</td>'+M.map((_,m)=>`<td id="ml${m}"></td>`).join('')+'<td id="gl"></td><td></td></tr><tr><td colspan="2">Total kg</td>'+M.map((_,m)=>`<td id="mk${m}"></td>`).join('')+'<td id="gk"></td><td></td></tr><tr><td colspan="2">Monthly value ₹</td>'+M.map((_,m)=>`<td id="mv${m}"></td>`).join('')+'<td></td><td id="gv"></td></tr></tfoot></table>';
 }
-function fill(q){const mv=Array(12).fill(0),ml=Array(12).fill(0);let g=0;
+function fill(q){const mv=Array(12).fill(0),ml=Array(12).fill(0),mk=Array(12).fill(0);let g=0;
  PL.forEach(p=>{const i=p[4];let t=0;
-  for(let m=0;m<12;m++){const v=+q[i+'_'+m]||0;t+=v;mv[m]+=v*p[1];if(p[3]=='L')ml[m]+=v;const c=$('c'+i+'_'+m);if(c)c.textContent=v||''}
+  for(let m=0;m<12;m++){const v=+q[i+'_'+m]||0;t+=v;mv[m]+=v*p[1];if(p[3]=='L')ml[m]+=v;else if(p[3]=='kg')mk[m]+=v;const c=$('c'+i+'_'+m);if(c)c.textContent=v||''}
   const x=t*p[1];g+=x;$('t'+i).textContent=t||'';$('v'+i).textContent=x?fmt(x):''});
- mv.forEach((v,m)=>$('mv'+m).textContent=v?fmt(v):'');ml.forEach((v,m)=>$('ml'+m).textContent=v?fmt(v):'');$('gl').textContent=fmt(ml.reduce((a,b)=>a+b,0));$('gv').textContent=fmt(g)}
+ mv.forEach((v,m)=>$('mv'+m).textContent=v?fmt(v):'');ml.forEach((v,m)=>$('ml'+m).textContent=v?fmt(v):'');$('gl').textContent=fmt(ml.reduce((a,b)=>a+b,0));mk.forEach((v,m)=>$('mk'+m).textContent=v?fmt(v):'');$('gk').textContent=fmt(mk.reduce((a,b)=>a+b,0));$('gv').textContent=fmt(g)}
 function drawMember(){$('dsel').innerHTML=opts(dealers);$('dsel').value=dsel;
  const ed=dsel!='all';build(ed);
  if(ed)document.querySelectorAll('#grid input').forEach(i=>i.value=cur[dsel+'_'+i.dataset.k]||'');
- fill(slice(cur,dsel));status();
+ fill(slice(cur,dsel));drawMSum();status();
  if(!dealers.length)msg('Click "Add dealer" to start')}
 $('dsel').onchange=e=>{dsel=e.target.value;msg('');admin?showAdmin():drawMember()};
 $('addd').onclick=()=>{const n=prompt('Dealer name');if(!n||!n.trim())return;dealers.push(n.trim());dsel=String(dealers.length-1);drawMember();msg('Press Save to keep the new dealer')};
 $('rend').onclick=()=>{if(dsel=='all')return;const n=prompt('New name',dealers[dsel]);if(n&&n.trim()){dealers[dsel]=n.trim();drawMember();msg('Press Save to keep the new name')}};
-$('grid').oninput=e=>{const k=e.target.dataset.k;if(k===undefined)return;cur[dsel+'_'+k]=+e.target.value||0;fill(slice(cur,dsel));msg('')};
+$('grid').oninput=e=>{const k=e.target.dataset.k;if(k===undefined)return;cur[dsel+'_'+k]=+e.target.value||0;fill(slice(cur,dsel));drawMSum();msg('')};
 $('save').onclick=async()=>{const q={};for(const k in cur)if(cur[k]>0)q[k]=cur[k];
  try{await db.doc(`plans/${S.fy}_${user.uid}`).set({fy:S.fy,uid:user.uid,name:nm(user.email),dealers,q,updated:firebase.firestore.FieldValue.serverTimestamp()});msg('Saved ✓')}
  catch(e){msg('Not saved — editing is closed or you are offline',1)}};
@@ -73,13 +80,13 @@ function drawAdmin(){
  if(!plans.find(p=>p.uid==sel))sel='all';
  $('sel').innerHTML='<option value="all">All members (annual total)</option>'+plans.map(p=>`<option value="${p.uid}">${p.name}</option>`).join('');$('sel').value=sel;
  $('impm').innerHTML=users.map(u=>`<option value="${u.uid}">${u.name} (${u.email})</option>`).join('');
- $('sum').innerHTML='<tr><th>Member</th><th>Annual value ₹</th><th>Last saved</th></tr>'+
-  plans.map(p=>`<tr><td>${p.name}</td><td>${fmt(val(slice(p.q,'all')))}</td><td>${p.updated?p.updated.toDate().toLocaleDateString('en-IN'):''}</td></tr>`).join('')+
-  `<tr><th>Total</th><th>${fmt(plans.reduce((s,p)=>s+val(slice(p.q,'all')),0))}</th><th></th></tr>`;
+ $('sum').innerHTML='<tr><th>Member</th><th>Total litres</th><th>Total kg</th><th>Total value ₹</th><th>Last saved</th></tr>'+
+  plans.map(p=>{const s=slice(p.q,'all');return `<tr><td>${p.name}</td><td>${fmt(lit(s))}</td><td>${fmt(kgs(s))}</td><td>${fmt(val(s))}</td><td>${p.updated?p.updated.toDate().toLocaleDateString('en-IN'):''}</td></tr>`}).join('')+
+  `<tr><th>Total</th><th>${fmt(plans.reduce((s,p)=>s+lit(slice(p.q,'all')),0))}</th><th>${fmt(plans.reduce((s,p)=>s+kgs(slice(p.q,'all')),0))}</th><th>${fmt(plans.reduce((s,p)=>s+val(slice(p.q,'all')),0))}</th><th></th></tr>`;
  showAdmin()}
 function showAdmin(){const p=sel=='all'?null:plans.find(x=>x.uid==sel);
  $('dsel').innerHTML=opts(p?p.dealers||[]:[]);if(!$('dsel').querySelector(`[value="${dsel}"]`))dsel='all';$('dsel').value=dsel;
- $('dsum').innerHTML=p?'<tr><th>Dealer</th><th>Annual value ₹</th></tr>'+(p.dealers||[]).map((d,i)=>`<tr><td>${d}</td><td>${fmt(val(slice(p.q,String(i))))}</td></tr>`).join(''):'';
+ $('dsum').innerHTML=p?dtab(p.dealers||[],p.q):dall();
  build(false);fill(adminQ())}
 $('sel').onchange=e=>{sel=e.target.value;dsel='all';showAdmin()};
 $('imp').onchange=async e=>{const f=e.target.files[0],u=$('impm').value,m=users.find(x=>x.uid==u);
@@ -141,3 +148,5 @@ $('psave').onclick=async()=>{const seen=new Set();
  try{await db.doc('config/products').set({list:PW,nextId:pnext});$('pmsg').textContent='Saved ✓'}catch(e){$('pmsg').textContent='Could not save — publish the new rules in Firebase'}};
 
 $('tpl2').onclick=$('tpl').onclick;
+
+function drawMSum(){$('mdsum').innerHTML=dealers.length?dtab(dealers,cur):''}
